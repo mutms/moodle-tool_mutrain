@@ -28,14 +28,14 @@ defined('MOODLE_INTERNAL') || die();
 
 /** @var stdClass $plugin */
 $plugin->component = 'tool_mutrain';
-$plugin->version = 2026120453;
+$plugin->version = 2026120553;
 $plugin->requires = 2026091600;
 $plugin->supported = [503, 503];
 
 $plugin->release = 'v5.3.2.00';
 
 $plugin->dependencies = [
-    'tool_mulib' => 2026120453,
-    'customfield_mutrain' => 2026120453,
-    'tool_mureport' => 2026120453,
+    'tool_mulib' => 2026120553,
+    'customfield_mutrain' => 2026120553,
+    'tool_mureport' => 2026120553,
 ];
