@@ -41,7 +41,7 @@ $frameworkid = required_param('frameworkid', PARAM_INT);
 
 require_login();
 
-$framework = $DB->get_record('tool_mutrain_framework', ['id' => $frameworkid]);
+$framework = $DB->get_record('tool_mutrain_framework', ['id' => $frameworkid], '*', MUST_EXIST);
 $context = context::instance_by_id($framework->contextid);
 require_capability('tool/mutrain:manageframeworks', $context);
 
