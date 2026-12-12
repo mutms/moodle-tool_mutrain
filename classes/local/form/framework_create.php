@@ -85,7 +85,7 @@ final class framework_create extends form {
                 $allerrors['idnumber'][] = get_string('error');
             }
         }
-        if ($data['requiredcredits'] !== null && $data['requiredcredits'] <= 0) {
+        if ($data['requiredcredits'] !== null && round($data['requiredcredits'], 2) <= 0) {
             $allerrors['requiredcredits'][] = get_string('error');
         }
     }

@@ -82,10 +82,13 @@ final class framework {
         }
 
         $data->requiredcredits = str_replace(',', '.', $data->requiredcredits ?? '0');
-        if (!is_numeric($data->requiredcredits) || $data->requiredcredits <= 0) {
+        if (!is_numeric($data->requiredcredits)) {
             throw new invalid_parameter_exception('framework requiredcredits must be positive number');
         }
         $record->requiredcredits = format_float($data->requiredcredits, 2, false);
+        if ($record->requiredcredits <= 0) {
+            throw new invalid_parameter_exception('framework requiredcredits must be positive number');
+        }
         if ($record->requiredcredits > self::MAX_CREDITS) {
             throw new invalid_parameter_exception('framework requiredcredits must not exceed ' . self::MAX_CREDITS);
         }
@@ -189,10 +192,13 @@ final class framework {
         }
         if (property_exists($data, 'requiredcredits')) {
             $data->requiredcredits = str_replace(',', '.', $data->requiredcredits);
-            if (!is_numeric($data->requiredcredits) || $data->requiredcredits <= 0) {
+            if (!is_numeric($data->requiredcredits)) {
                 throw new invalid_parameter_exception('framework requiredcredits must be positive number');
             }
             $record->requiredcredits = format_float($data->requiredcredits, 2, false);
+            if ($record->requiredcredits <= 0) {
+                throw new invalid_parameter_exception('framework requiredcredits must be positive number');
+            }
             if ($record->requiredcredits > self::MAX_CREDITS) {
                 throw new invalid_parameter_exception('framework requiredcredits must not exceed ' . self::MAX_CREDITS);
             }

@@ -166,6 +166,24 @@ final class framework_test extends \advanced_testcase {
             $this->assertInstanceOf(\invalid_parameter_exception::class, $e);
         }
 
+        // Values rounded to zero are not allowed.
+        try {
+            framework::create([
+                'name' => 'Other framework',
+                'contextid' => $syscontext->id,
+                'requiredcredits' => '0.001',
+            ]);
+            $this->fail('Exception expected');
+        } catch (\moodle_exception $e) {
+            $this->assertInstanceOf(\invalid_parameter_exception::class, $e);
+        }
+        try {
+            framework::update(['id' => $framework->id, 'requiredcredits' => '0.004']);
+            $this->fail('Exception expected');
+        } catch (\moodle_exception $e) {
+            $this->assertInstanceOf(\invalid_parameter_exception::class, $e);
+        }
+
         $framework = framework::update(['id' => $framework->id, 'requiredcredits' => '10']);
         $this->assertSame(10.0, (float)$framework->requiredcredits);
     }
