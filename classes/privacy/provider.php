@@ -23,6 +23,11 @@ use core_privacy\local\metadata\collection;
 /**
  * Privacy Subsystem for tool_mutrain.
  *
+ * Tables tool_mutrain_completion and tool_mutrain_credit are caches rebuilt by cron
+ * from course and program completions, they are purged automatically when the source
+ * completions are deleted, so there is nothing to export or delete here. The metadata
+ * lists the cache tables for transparency only.
+ *
  * @package    tool_mutrain
  * @copyright  2024 Open LMS (https://www.openlms.net/)
  * @copyright  2025 Petr Skoda
