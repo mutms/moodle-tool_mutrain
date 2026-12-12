@@ -161,7 +161,8 @@ final class fields extends \table_sql {
 
         $html = '';
 
-        if (!$this->framework->archived && has_capability('tool/mutrain:manageframeworks', \context_system::instance())) {
+        $context = \context::instance_by_id($this->framework->contextid);
+        if (!$this->framework->archived && has_capability('tool/mutrain:manageframeworks', $context)) {
             $url = new \core\url(
                 '/admin/tool/mutrain/management/field_remove.php',
                 ['frameworkid' => $this->framework->id, 'fieldid' => $field->id]
