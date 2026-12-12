@@ -35,6 +35,9 @@ use core\exception\invalid_parameter_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class framework {
+    /** @var int maximum credits value, required and obtained credits are stored as NUMBER(10,5) */
+    public const MAX_CREDITS = 99999;
+
     /**
      * Create new training framework.
      *
@@ -83,6 +86,9 @@ final class framework {
             throw new invalid_parameter_exception('framework requiredcredits must be positive number');
         }
         $record->requiredcredits = format_float($data->requiredcredits, 2, false);
+        if ($record->requiredcredits > self::MAX_CREDITS) {
+            throw new invalid_parameter_exception('framework requiredcredits must not exceed ' . self::MAX_CREDITS);
+        }
 
         $record->restrictafter = $data->restrictafter ?? null;
         if ($record->restrictafter <= 0) {
@@ -187,6 +193,9 @@ final class framework {
                 throw new invalid_parameter_exception('framework requiredcredits must be positive number');
             }
             $record->requiredcredits = format_float($data->requiredcredits, 2, false);
+            if ($record->requiredcredits > self::MAX_CREDITS) {
+                throw new invalid_parameter_exception('framework requiredcredits must not exceed ' . self::MAX_CREDITS);
+            }
         }
 
         if (property_exists($data, 'restrictafter')) {
@@ -593,7 +602,9 @@ final class framework {
 
         // Update tool_mutrain_credit records.
         $subsql = new sql("
-            SELECT tfr.id AS frameworkid, ctc.userid, SUM(cd.decvalue) AS newcredits
+            SELECT tfr.id AS frameworkid, ctc.userid,
+                   CASE WHEN SUM(cd.decvalue) > " . self::MAX_CREDITS . " THEN " . self::MAX_CREDITS . "
+                        ELSE SUM(cd.decvalue) END AS newcredits
               FROM {tool_mutrain_completion} ctc
               JOIN {user} u ON u.id = ctc.userid AND u.deleted = 0
               JOIN {customfield_field} cf ON cf.id = ctc.fieldid

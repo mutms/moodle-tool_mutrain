@@ -135,6 +135,41 @@ final class framework_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * Test maximum required credits.
+     */
+    public function test_requiredcredits_max(): void {
+        $syscontext = \context_system::instance();
+
+        $framework = framework::create([
+            'name' => 'Some framework',
+            'contextid' => $syscontext->id,
+            'requiredcredits' => (string)framework::MAX_CREDITS,
+        ]);
+        $this->assertSame((float)framework::MAX_CREDITS, (float)$framework->requiredcredits);
+
+        try {
+            framework::create([
+                'name' => 'Other framework',
+                'contextid' => $syscontext->id,
+                'requiredcredits' => '99999.999',
+            ]);
+            $this->fail('Exception expected');
+        } catch (\moodle_exception $e) {
+            $this->assertInstanceOf(\invalid_parameter_exception::class, $e);
+        }
+
+        try {
+            framework::update(['id' => $framework->id, 'requiredcredits' => '100000']);
+            $this->fail('Exception expected');
+        } catch (\moodle_exception $e) {
+            $this->assertInstanceOf(\invalid_parameter_exception::class, $e);
+        }
+
+        $framework = framework::update(['id' => $framework->id, 'requiredcredits' => '10']);
+        $this->assertSame(10.0, (float)$framework->requiredcredits);
+    }
+
     public function test_update(): void {
         $syscontext = \context_system::instance();
         $category = $this->getDataGenerator()->create_category();
@@ -722,5 +757,52 @@ final class framework_test extends \advanced_testcase {
         $credit = $DB->get_record('tool_mutrain_credit', ['frameworkid' => $framework1->id, 'userid' => $user2->id]);
         $this->assertSame('17.00000', $credit->credits);
         $this->assertNull($credit->timereached);
+    }
+
+    /**
+     * Test that obtained credits are capped to prevent database overflows.
+     */
+    public function test_sync_credits_max(): void {
+        global $DB;
+
+        /** @var \tool_mutrain_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_mutrain');
+
+        $fielcategory = $this->getDataGenerator()->create_custom_field_category(
+            ['component' => 'core_course', 'area' => 'course']
+        );
+        $field1 = $this->getDataGenerator()->create_custom_field(
+            ['categoryid' => $fielcategory->get('id'), 'type' => 'mutrain', 'shortname' => 'field1', 'name' => 'F1']
+        );
+        $syscontext = \context_system::instance();
+
+        $course1 = $this->getDataGenerator()->create_course(['customfield_field1' => 10, 'enablecompletion' => 1]);
+        $course2 = $this->getDataGenerator()->create_course(['customfield_field1' => 10, 'enablecompletion' => 1]);
+        $user1 = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user1->id, $course1->id);
+        $this->getDataGenerator()->enrol_user($user1->id, $course2->id);
+
+        $framework1 = $generator->create_framework([
+            'contextid' => $syscontext->id,
+            'fields' => [$field1->get('id')],
+            'requiredcredits' => framework::MAX_CREDITS,
+        ]);
+
+        // Simulate legacy data that exceeds the maximum value of the custom field.
+        $DB->set_field('customfield_data', 'decvalue', '60000', ['fieldid' => $field1->get('id')]);
+
+        $ccompletion = new \completion_completion(['course' => $course1->id, 'userid' => $user1->id]);
+        $ccompletion->mark_complete();
+        framework::sync_credits(null, null);
+        $credit = $DB->get_record('tool_mutrain_credit', ['frameworkid' => $framework1->id, 'userid' => $user1->id]);
+        $this->assertSame('60000.00000', $credit->credits);
+        $this->assertNull($credit->timereached);
+
+        $ccompletion = new \completion_completion(['course' => $course2->id, 'userid' => $user1->id]);
+        $ccompletion->mark_complete();
+        framework::sync_credits(null, null);
+        $credit = $DB->get_record('tool_mutrain_credit', ['frameworkid' => $framework1->id, 'userid' => $user1->id]);
+        $this->assertSame(framework::MAX_CREDITS . '.00000', $credit->credits);
+        $this->assertNotNull($credit->timereached);
     }
 }

@@ -53,7 +53,11 @@ final class framework_update extends form {
 
         $this->add(new editor('description', get_string('description'), 0, false, ['rows' => 3]));
 
-        $requiredcredits = new number('requiredcredits', get_string('requiredcredits', 'tool_mutrain'), ['decimals' => 2, 'min' => 0, 'width' => 'small']);
+        $requiredcredits = new number(
+            'requiredcredits',
+            get_string('requiredcredits', 'tool_mutrain'),
+            ['decimals' => 2, 'min' => 0, 'max' => \tool_mutrain\local\framework::MAX_CREDITS, 'width' => 'small']
+        );
         $requiredcredits->set_required(true);
         $this->add($requiredcredits);
 

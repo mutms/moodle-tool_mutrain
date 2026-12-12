@@ -16,3 +16,8 @@ The format of this change log follows the advice given at [Keep a CHANGELOG](htt
 - credit frameworks, user credits and user completions use the Advanced report builder:
   general search, filter chips, saved filters, configurable columns and filters; only frameworks the user may view
   in their own category are listed
+
+### Fixed
+
+- credit recalculation failed for all frameworks when total credits of any user exceeded the database limit,
+  obtained credits are now capped at 99999 and required credits cannot exceed 99999
