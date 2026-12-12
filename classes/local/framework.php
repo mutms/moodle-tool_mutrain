@@ -567,7 +567,15 @@ final class framework {
                 ['frameworkid' => $frameworkid]
             );
         }
-        $DB->execute($sql->sql, $sql->params);
+        try {
+            $DB->execute($sql->sql, $sql->params);
+        } catch (\dml_write_exception $ex) {
+            if ($DB->is_transaction_started()) {
+                throw $ex;
+            }
+            // Concurrent sync inserted some of the rows, try again, the missing rows query skips them now.
+            $DB->execute($sql->sql, $sql->params);
+        }
 
         // Set credits to NULL if there are no completions.
         $sql = new sql("
