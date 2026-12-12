@@ -64,10 +64,31 @@ final class user_completions extends system_report {
      */
     public function get_framework(): \stdClass {
         $framework = $this->get_constraint_record('tool_mutrain_framework', 'frameworkid');
-        if (!$framework || $framework->archived) {
+        if (!$framework || $framework->archived || !$this->is_framework_tenant_compatible($framework)) {
             throw new invalid_parameter_exception('Invalid framework');
         }
         return $framework;
+    }
+
+    /**
+     * Frameworks from other tenants are not visible to tenant users.
+     *
+     * @param \stdClass $framework
+     * @return bool
+     */
+    private function is_framework_tenant_compatible(\stdClass $framework): bool {
+        if (!\tool_mulib\local\mulib::is_mutenancy_active()) {
+            return true;
+        }
+        $usercontext = $this->get_context();
+        if (!$usercontext->tenantid) {
+            return true;
+        }
+        $frameworkcontext = \core\context::instance_by_id($framework->contextid, IGNORE_MISSING);
+        if (!$frameworkcontext) {
+            return false;
+        }
+        return (!$frameworkcontext->tenantid || $frameworkcontext->tenantid == $usercontext->tenantid);
     }
 
     #[\Override]
@@ -104,7 +125,7 @@ final class user_completions extends system_report {
     protected function apply_constraints(): void {
         $this->add_constraint_restriction('userid', 'completion', 'userid');
         $framework = $this->get_constraint_record('tool_mutrain_framework', 'frameworkid');
-        if (!$framework || $framework->archived) {
+        if (!$framework || $framework->archived || !$this->is_framework_tenant_compatible($framework)) {
             $this->set_always_empty();
             return;
         }

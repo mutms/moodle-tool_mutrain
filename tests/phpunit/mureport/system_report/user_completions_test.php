@@ -153,4 +153,49 @@ final class user_completions_test extends \advanced_testcase {
         $this->setAdminUser();
         $this->assertSame(['Course 1'], $this->get_names($user2->id, $framework3->id));
     }
+
+    public function test_tenant(): void {
+        if (!\tool_mulib\local\mulib::is_mutenancy_available()) {
+            $this->markTestSkipped('multitenancy not available');
+        }
+        \tool_mutenancy\local\tenancy::activate();
+
+        /** @var \tool_mutenancy_generator $tenantgenerator */
+        $tenantgenerator = $this->getDataGenerator()->get_plugin_generator('tool_mutenancy');
+        /** @var \tool_mutrain_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_mutrain');
+
+        $tenant1 = $tenantgenerator->create_tenant();
+        $tenant2 = $tenantgenerator->create_tenant();
+        $catcontext1 = \context_coursecat::instance($tenant1->categoryid);
+        $catcontext2 = \context_coursecat::instance($tenant2->categoryid);
+
+        $fieldcategory = $this->getDataGenerator()->create_custom_field_category(['component' => 'core_course', 'area' => 'course']);
+        $this->getDataGenerator()->create_custom_field(
+            ['categoryid' => $fieldcategory->get('id'), 'type' => 'mutrain', 'shortname' => 'field1', 'name' => 'Field 1']
+        );
+        $framework0 = $generator->create_framework(['name' => 'Shared', 'fields' => 'field1']);
+        $framework1 = $generator->create_framework(['name' => 'Tenant 1', 'fields' => 'field1', 'contextid' => $catcontext1->id]);
+        $framework2 = $generator->create_framework(['name' => 'Tenant 2', 'fields' => 'field1', 'contextid' => $catcontext2->id]);
+
+        $course1 = $this->getDataGenerator()->create_course(['fullname' => 'Course 1', 'customfield_field1' => 10, 'enablecompletion' => 1]);
+        $user0 = $this->getDataGenerator()->create_user();
+        $user1 = $this->getDataGenerator()->create_user(['tenantid' => $tenant1->id]);
+        $this->complete_course($user0, $course1, 1000);
+        $this->complete_course($user1, $course1, 1000);
+
+        $this->setUser($user1);
+        $this->assertSame(['Course 1'], $this->get_names($user1->id, $framework0->id));
+        $this->assertSame(['Course 1'], $this->get_names($user1->id, $framework1->id));
+        try {
+            $this->get_rows($user1->id, $framework2->id);
+            $this->fail('Exception expected');
+        } catch (\core\exception\invalid_parameter_exception $ex) {
+            $this->assertInstanceOf(\core\exception\invalid_parameter_exception::class, $ex);
+        }
+
+        $this->setUser($user0);
+        $this->assertSame(['Course 1'], $this->get_names($user0->id, $framework1->id));
+        $this->assertSame(['Course 1'], $this->get_names($user0->id, $framework2->id));
+    }
 }
