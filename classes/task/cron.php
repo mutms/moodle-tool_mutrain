@@ -41,12 +41,11 @@ class cron extends \core\task\scheduled_task {
      * Run training credits cron task.
      */
     public function execute() {
-
         $trace = new \text_progress_trace();
 
-        \tool_mutrain\local\area\base::sync_all_completions($trace);
-
-        \tool_mutrain\local\framework::sync_credits(null, null, $trace);
+        \tool_mutrain\mutask\completions::queue();
+        \tool_mutrain\mutask\completions::dequeue(null, $trace);
+        \tool_mutrain\mutask\credits::dequeue(null, $trace);
 
         $trace->finished();
     }

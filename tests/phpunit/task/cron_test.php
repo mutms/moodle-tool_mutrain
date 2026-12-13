@@ -37,6 +37,7 @@ final class cron_test extends \advanced_testcase {
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->preventResetByRollback();
     }
 
     public function test_get_name(): void {
@@ -45,11 +46,14 @@ final class cron_test extends \advanced_testcase {
     }
 
     public function test_execute(): void {
+        global $DB;
+
         $cron = new \tool_mutrain\task\cron();
         ob_start();
         $cron->execute();
         $output = ob_get_clean();
-        $this->assertSame('', $output);
+        $this->assertStringContainsString('mutask tool_mutrain\\mutask\\completions item 0 subitem full', $output);
+        $this->assertSame(0, $DB->count_records('tool_mutrain_credit'));
 
         /** @var \tool_mutrain_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('tool_mutrain');
@@ -83,6 +87,8 @@ final class cron_test extends \advanced_testcase {
         $this->getDataGenerator()->enrol_user($user2->id, $course1->id);
         $this->getDataGenerator()->enrol_user($user3->id, $course1->id);
 
+        $framework = $generator->create_framework(['fields' => [$field1->get('id')]]);
+
         $ccompletion = new \completion_completion(['course' => $course1->id, 'userid' => $user1->id]);
         $ccompletion->mark_complete();
         $ccompletion = new \completion_completion(['course' => $course1->id, 'userid' => $user2->id]);
@@ -95,5 +101,16 @@ final class cron_test extends \advanced_testcase {
         $cron->execute();
         $output = ob_get_clean();
         $this->assertStringContainsString('tool_mutrain\local\area\core_course_course::sync_area_completions', $output);
+        $credits = $DB->get_records_menu('tool_mutrain_credit', ['frameworkid' => $framework->id], 'userid', 'userid, credits');
+        $this->assertSame([$user1->id => '30.00000', $user2->id => '10.00000'], $credits);
+
+        // Completions changed without events are fixed by cron.
+        $DB->delete_records('tool_mutrain_completion', ['userid' => $user2->id]);
+        $DB->delete_records('tool_mutrain_credit', ['userid' => $user1->id]);
+        ob_start();
+        $cron->execute();
+        ob_end_clean();
+        $credits = $DB->get_records_menu('tool_mutrain_credit', ['frameworkid' => $framework->id], 'userid', 'userid, credits');
+        $this->assertSame([$user1->id => '30.00000', $user2->id => '10.00000'], $credits);
     }
 }

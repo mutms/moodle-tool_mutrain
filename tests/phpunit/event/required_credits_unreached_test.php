@@ -35,6 +35,7 @@ final class required_credits_unreached_test extends \advanced_testcase {
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->preventResetByRollback();
     }
 
     public function test_event(): void {
@@ -75,6 +76,7 @@ final class required_credits_unreached_test extends \advanced_testcase {
         $ccompletion->mark_complete();
         $ccompletion = new \completion_completion(['course' => $course2->id, 'userid' => $user2->id]);
         $ccompletion->mark_complete();
+        \tool_mutrain\mutask\credits::dequeue();
 
         $syscontext = \context_system::instance();
 

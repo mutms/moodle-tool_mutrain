@@ -18,6 +18,10 @@
 
 namespace tool_mutrain\local\area;
 
+use tool_mulib\mutask_requests;
+use tool_mutrain\mutask\completions;
+use tool_mutrain\mutask\credits;
+
 /**
  * Custom field area base.
  *
@@ -102,6 +106,27 @@ abstract class base {
             }
             $classname::sync_area_completions();
         }
+    }
+
+    /**
+     * Request recalculation of credits in frameworks.
+     *
+     * @param array $frameworkids
+     * @param int|null $userid credits of one user, null means all users
+     */
+    final protected static function request_credits_sync(array $frameworkids, ?int $userid): void {
+        $requests = \core\di::get(mutask_requests::class);
+        foreach ($frameworkids as $frameworkid) {
+            $requests->process(credits::class, (int)$frameworkid, $userid);
+        }
+    }
+
+    /**
+     * Request synchronisation of all completions and credits,
+     * for changes that are not tracked by completion events.
+     */
+    final protected static function request_completions_sync(): void {
+        \core\di::get(mutask_requests::class)->process(completions::class);
     }
 
     /**

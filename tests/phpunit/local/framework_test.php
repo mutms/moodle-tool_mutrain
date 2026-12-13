@@ -40,6 +40,7 @@ final class framework_test extends \advanced_testcase {
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->preventResetByRollback();
     }
 
     public function test_create(): void {
@@ -716,15 +717,18 @@ final class framework_test extends \advanced_testcase {
         $this->assertCount(3, $DB->get_records('tool_mutrain_credit', []));
 
         $framework1 = framework::archive($framework1->id);
+        \tool_mutrain\mutask\credits::dequeue();
         $this->assertCount(1, $DB->get_records('tool_mutrain_credit', []));
         $credit = $DB->get_record('tool_mutrain_credit', ['frameworkid' => $framework2->id, 'userid' => $user1->id]);
         $this->assertSame('20.00000', $credit->credits);
         $this->assertNull($credit->timereached);
 
         $framework1 = framework::restore($framework1->id);
+        \tool_mutrain\mutask\credits::dequeue();
         $this->assertCount(3, $DB->get_records('tool_mutrain_credit', []));
 
         $framework1 = framework::update(['id' => $framework1->id, 'requiredcredits' => 50]);
+        \tool_mutrain\mutask\credits::dequeue();
         $this->assertCount(3, $DB->get_records('tool_mutrain_credit', []));
         $credit = $DB->get_record('tool_mutrain_credit', ['frameworkid' => $framework1->id, 'userid' => $user1->id]);
         $this->assertSame('37.00000', $credit->credits);
@@ -738,6 +742,7 @@ final class framework_test extends \advanced_testcase {
 
         $framework1 = framework::move($framework1->id, $categorycontext1->id, 1);
         $framework1 = framework::update(['id' => $framework1->id, 'requiredcredits' => 20]);
+        \tool_mutrain\mutask\credits::dequeue();
         $this->assertCount(2, $DB->get_records('tool_mutrain_credit', []));
         $credit = $DB->get_record('tool_mutrain_credit', ['frameworkid' => $framework1->id, 'userid' => $user1->id]);
         $this->assertSame('20.00000', $credit->credits);
@@ -750,6 +755,7 @@ final class framework_test extends \advanced_testcase {
         $framework1 = framework::update(
             ['id' => $framework1->id, 'restrictcontext' => 0, 'restrictafter' => $now - DAYSECS]
         );
+        \tool_mutrain\mutask\credits::dequeue();
         $this->assertCount(3, $DB->get_records('tool_mutrain_credit', []));
         $this->assertCount(2, $DB->get_records('tool_mutrain_credit', ['frameworkid' => $framework1->id]));
 

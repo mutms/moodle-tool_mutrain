@@ -19,7 +19,6 @@
 
 namespace tool_mutrain\local\area;
 
-use tool_mutrain\local\framework;
 use tool_mulib\local\mudb;
 
 /**
@@ -174,9 +173,7 @@ final class core_course_course extends base {
                   JOIN {tool_mutrain_framework} tfw ON tfw.id = tf.frameworkid
                  WHERE tfw.archived = 0 AND tf.fieldid IN ($fieldids)";
         $frameworkids = $DB->get_fieldset_sql($sql);
-        foreach ($frameworkids as $frameworkid) {
-            framework::sync_credits($userid, $frameworkid);
-        }
+        self::request_credits_sync($frameworkids, $userid);
     }
 
     /**
@@ -193,6 +190,15 @@ final class core_course_course extends base {
 
         $params = ['courseid' => $event->courseid];
 
+        $sql = "SELECT DISTINCT tf.frameworkid
+                  FROM {tool_mutrain_completion} ctc
+                  JOIN {customfield_field} cf ON cf.id = ctc.fieldid AND cf.type = 'mutrain'
+                  JOIN {customfield_category} cat ON cat.id = cf.categoryid AND cat.component = 'core_course' AND cat.area = 'course'
+                  JOIN {tool_mutrain_field} tf ON tf.fieldid = cf.id
+                  JOIN {tool_mutrain_framework} tfw ON tfw.id = tf.frameworkid AND tfw.archived = 0
+                 WHERE ctc.instanceid = :courseid";
+        $frameworkids = $DB->get_fieldset_sql($sql, $params);
+
         $sql = "DELETE
                   FROM {tool_mutrain_completion}
                  WHERE instanceid = :courseid AND EXISTS (
@@ -205,6 +211,30 @@ final class core_course_course extends base {
 
                  )";
         $DB->execute($sql, $params);
+
+        self::request_credits_sync($frameworkids, null);
+    }
+
+    /**
+     * Course update observer, custom field values may have changed.
+     *
+     * @param \core\event\course_updated $event
+     */
+    public static function observe_course_updated(\core\event\course_updated $event): void {
+        if (self::has_training_data($event->courseid)) {
+            self::request_completions_sync();
+        }
+    }
+
+    /**
+     * Course reset observer, course completions may have been deleted.
+     *
+     * @param \core\event\course_reset_ended $event
+     */
+    public static function observe_course_reset_ended(\core\event\course_reset_ended $event): void {
+        if (self::has_training_data($event->courseid)) {
+            self::request_completions_sync();
+        }
     }
 
     /**
@@ -216,6 +246,21 @@ final class core_course_course extends base {
         global $DB;
 
         $params = ['programid' => $hook->programid, 'userid' => $hook->userid];
+
+        $sql = "SELECT DISTINCT tf.frameworkid
+                  FROM {tool_mutrain_completion} ctc
+                  JOIN {customfield_field} cf ON cf.id = ctc.fieldid AND cf.type = 'mutrain'
+                  JOIN {customfield_category} cat ON cat.id = cf.categoryid AND cat.component = 'core_course' AND cat.area = 'course'
+                  JOIN {tool_mutrain_field} tf ON tf.fieldid = cf.id
+                  JOIN {tool_mutrain_framework} tfw ON tfw.id = tf.frameworkid AND tfw.archived = 0
+                 WHERE ctc.userid = :userid AND ctc.instanceid IN (
+
+                     SELECT pi.courseid
+                       FROM {tool_muprog_item} pi
+                      WHERE pi.programid = :programid AND pi.courseid IS NOT NULL
+
+                 )";
+        $frameworkids = $DB->get_fieldset_sql($sql, $params);
 
         $sql = "DELETE
                   FROM {tool_mutrain_completion}
@@ -235,5 +280,30 @@ final class core_course_course extends base {
 
                  )";
         $DB->execute($sql, $params);
+
+        self::request_credits_sync($frameworkids, (int)$hook->userid);
+    }
+
+    /**
+     * Does the course have any training field values or cached completions?
+     *
+     * @param int $courseid
+     * @return bool
+     */
+    private static function has_training_data(int $courseid): bool {
+        global $DB;
+
+        $sql = "SELECT 'x'
+                  FROM {customfield_field} cf
+                  JOIN {customfield_category} cat ON cat.id = cf.categoryid AND cat.component = 'core_course' AND cat.area = 'course'
+                 WHERE cf.type = 'mutrain' AND (
+                        EXISTS (SELECT 'x'
+                                  FROM {customfield_data} cd
+                                 WHERE cd.fieldid = cf.id AND cd.instanceid = :courseid1)
+                        OR EXISTS (SELECT 'x'
+                                     FROM {tool_mutrain_completion} ctc
+                                    WHERE ctc.fieldid = cf.id AND ctc.instanceid = :courseid2)
+                 )";
+        return $DB->record_exists_sql($sql, ['courseid1' => $courseid, 'courseid2' => $courseid]);
     }
 }

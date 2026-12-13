@@ -38,8 +38,20 @@ $observers = [
         'callback'    => \tool_mutrain\local\area\core_course_course::class . '::observe_course_deleted',
     ],
     [
+        'eventname'   => \core\event\course_updated::class,
+        'callback'    => \tool_mutrain\local\area\core_course_course::class . '::observe_course_updated',
+    ],
+    [
+        'eventname'   => \core\event\course_reset_ended::class,
+        'callback'    => \tool_mutrain\local\area\core_course_course::class . '::observe_course_reset_ended',
+    ],
+    [
         'eventname'   => \tool_muprog\event\allocation_completed::class,
         'callback'    => \tool_mutrain\local\area\tool_muprog_program::class . '::observe_allocation_completed',
+    ],
+    [
+        'eventname'   => \tool_muprog\event\program_updated::class,
+        'callback'    => \tool_mutrain\local\area\tool_muprog_program::class . '::observe_program_updated',
     ],
     [
         'eventname'   => \tool_muprog\event\program_deleted::class,

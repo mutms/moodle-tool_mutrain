@@ -19,7 +19,6 @@
 
 namespace tool_mutrain\local\area;
 
-use tool_mutrain\local\framework;
 use tool_mulib\local\mudb;
 
 /**
@@ -205,9 +204,7 @@ final class tool_muprog_program extends base {
                   JOIN {tool_mutrain_framework} tfw ON tfw.id = tf.frameworkid
                  WHERE tfw.archived = 0 AND tf.fieldid IN ($fieldids)";
         $frameworkids = $DB->get_fieldset_sql($sql);
-        foreach ($frameworkids as $frameworkid) {
-            framework::sync_credits($allocation->userid, $frameworkid);
-        }
+        self::request_credits_sync($frameworkids, (int)$allocation->userid);
     }
 
     /**
@@ -224,6 +221,15 @@ final class tool_muprog_program extends base {
 
         $params = ['programid' => $event->objectid];
 
+        $sql = "SELECT DISTINCT tf.frameworkid
+                  FROM {tool_mutrain_completion} ctc
+                  JOIN {customfield_field} cf ON cf.id = ctc.fieldid AND cf.type = 'mutrain'
+                  JOIN {customfield_category} cat ON cat.id = cf.categoryid AND cat.component = 'tool_muprog' AND cat.area = 'program'
+                  JOIN {tool_mutrain_field} tf ON tf.fieldid = cf.id
+                  JOIN {tool_mutrain_framework} tfw ON tfw.id = tf.frameworkid AND tfw.archived = 0
+                 WHERE ctc.instanceid = :programid";
+        $frameworkids = $DB->get_fieldset_sql($sql, $params);
+
         $sql = "DELETE
                   FROM {tool_mutrain_completion}
                  WHERE instanceid = :programid AND EXISTS (
@@ -236,6 +242,8 @@ final class tool_muprog_program extends base {
 
                  )";
         $DB->execute($sql, $params);
+
+        self::request_credits_sync($frameworkids, null);
     }
 
     /**
@@ -258,6 +266,15 @@ final class tool_muprog_program extends base {
             'userid' => $allocation->userid,
         ];
 
+        $sql = "SELECT DISTINCT tf.frameworkid
+                  FROM {tool_mutrain_completion} ctc
+                  JOIN {customfield_field} cf ON cf.id = ctc.fieldid AND cf.type = 'mutrain'
+                  JOIN {customfield_category} cat ON cat.id = cf.categoryid AND cat.component = 'tool_muprog' AND cat.area = 'program'
+                  JOIN {tool_mutrain_field} tf ON tf.fieldid = cf.id
+                  JOIN {tool_mutrain_framework} tfw ON tfw.id = tf.frameworkid AND tfw.archived = 0
+                 WHERE ctc.instanceid = :programid AND ctc.userid = :userid";
+        $frameworkids = $DB->get_fieldset_sql($sql, $params);
+
         $sql = "DELETE
                   FROM {tool_mutrain_completion}
                  WHERE instanceid = :programid AND userid = :userid AND EXISTS (
@@ -270,5 +287,32 @@ final class tool_muprog_program extends base {
 
                  )";
         $DB->execute($sql, $params);
+
+        self::request_credits_sync($frameworkids, (int)$allocation->userid);
+    }
+
+    /**
+     * Program update observer, the program may have moved or custom field values changed.
+     *
+     * @param \tool_muprog\event\program_updated $event
+     */
+    public static function observe_program_updated(\tool_muprog\event\program_updated $event): void {
+        global $DB;
+
+        $sql = "SELECT 'x'
+                  FROM {customfield_field} cf
+                  JOIN {customfield_category} cat ON cat.id = cf.categoryid AND cat.component = 'tool_muprog' AND cat.area = 'program'
+                 WHERE cf.type = 'mutrain' AND (
+                        EXISTS (SELECT 'x'
+                                  FROM {customfield_data} cd
+                                 WHERE cd.fieldid = cf.id AND cd.instanceid = :programid1)
+                        OR EXISTS (SELECT 'x'
+                                     FROM {tool_mutrain_completion} ctc
+                                    WHERE ctc.fieldid = cf.id AND ctc.instanceid = :programid2)
+                 )";
+        $params = ['programid1' => $event->objectid, 'programid2' => $event->objectid];
+        if ($DB->record_exists_sql($sql, $params)) {
+            self::request_completions_sync();
+        }
     }
 }

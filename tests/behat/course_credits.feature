@@ -73,6 +73,7 @@ Feature: Course completion awards credits
 
     When I am on "Course 1" course homepage
     And I follow "Sample page"
+    And I run all ad-hoc tasks
     And I am on the "tool_muprog > My programs" page
     And I am on the "student1" "user > profile" page
     And I follow "My credits"

@@ -123,7 +123,7 @@ final class framework {
 
         util::fix_active_flag();
 
-        self::sync_credits(null, $framework->id);
+        self::request_credits_sync((int)$framework->id);
 
         return $framework;
     }
@@ -236,7 +236,7 @@ final class framework {
 
         util::fix_active_flag();
 
-        self::sync_credits(null, $framework->id);
+        self::request_credits_sync((int)$framework->id);
 
         return $framework;
     }
@@ -281,7 +281,7 @@ final class framework {
 
         $trans->allow_commit();
 
-        self::sync_credits(null, $framework->id);
+        self::request_credits_sync((int)$framework->id);
 
         return $framework;
     }
@@ -308,7 +308,7 @@ final class framework {
 
         $trans->allow_commit();
 
-        self::sync_credits(null, $framework->id);
+        self::request_credits_sync((int)$framework->id);
 
         return $framework;
     }
@@ -335,7 +335,7 @@ final class framework {
 
         $trans->allow_commit();
 
-        self::sync_credits(null, $framework->id);
+        self::request_credits_sync((int)$framework->id);
 
         return $framework;
     }
@@ -412,7 +412,7 @@ final class framework {
         $record->id = $DB->insert_record('tool_mutrain_field', $record);
         $record = $DB->get_record('tool_mutrain_field', ['id' => $record->id], '*', MUST_EXIST);
 
-        self::sync_credits(null, $framework->id);
+        self::request_credits_sync((int)$framework->id);
 
         return $record;
     }
@@ -431,7 +431,7 @@ final class framework {
             ['frameworkid' => $frameworkid, 'fieldid' => $fieldid]
         );
 
-        self::sync_credits(null, $frameworkid);
+        self::request_credits_sync($frameworkid);
     }
 
     /**
@@ -484,8 +484,6 @@ final class framework {
 
         $trans->allow_commit();
 
-        self::sync_credits(null, $frameworkid);
-
         util::fix_active_flag();
     }
 
@@ -514,7 +512,18 @@ final class framework {
     }
 
     /**
+     * Request recalculation of all credits of framework.
+     *
+     * @param int $frameworkid
+     */
+    public static function request_credits_sync(int $frameworkid): void {
+        \core\di::get(\tool_mulib\mutask_requests::class)->process(\tool_mutrain\mutask\credits::class, $frameworkid);
+    }
+
+    /**
      * Update values in tool_mutrain_credit table.
+     *
+     * Called only from tool_mutrain\mutask\credits, claims of the task prevent concurrent updates.
      *
      * @param int|null $userid
      * @param int|null $frameworkid
@@ -567,15 +576,7 @@ final class framework {
                 ['frameworkid' => $frameworkid]
             );
         }
-        try {
-            $DB->execute($sql->sql, $sql->params);
-        } catch (\dml_write_exception $ex) {
-            if ($DB->is_transaction_started()) {
-                throw $ex;
-            }
-            // Concurrent sync inserted some of the rows, try again, the missing rows query skips them now.
-            $DB->execute($sql->sql, $sql->params);
-        }
+        $DB->execute($sql->sql, $sql->params);
 
         // Set credits to NULL if there are no completions.
         $sql = new sql("
