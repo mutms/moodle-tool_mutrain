@@ -43,9 +43,10 @@ class cron extends \core\task\scheduled_task {
     public function execute() {
         $trace = new \text_progress_trace();
 
-        \tool_mutrain\mutask\completions::queue();
-        \tool_mutrain\mutask\completions::dequeue(null, $trace);
-        \tool_mutrain\mutask\credits::dequeue(null, $trace);
+        $manager = \core\di::get(\tool_mulib\mutask_manager::class);
+        $manager->queue_idempotent(\tool_mutrain\mutask\completions::class);
+        $manager->dequeue(\tool_mutrain\mutask\completions::class, null, $trace);
+        $manager->dequeue(\tool_mutrain\mutask\credits::class, null, $trace);
 
         $trace->finished();
     }

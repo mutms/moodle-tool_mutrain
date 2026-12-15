@@ -18,6 +18,7 @@
 
 namespace tool_mutrain\phpunit\event;
 
+use tool_mulib\mutask_manager;
 use tool_mutrain\local\framework;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -76,7 +77,7 @@ final class required_credits_unreached_test extends \advanced_testcase {
         $ccompletion->mark_complete();
         $ccompletion = new \completion_completion(['course' => $course2->id, 'userid' => $user2->id]);
         $ccompletion->mark_complete();
-        \tool_mutrain\mutask\credits::dequeue();
+        \core\di::get(mutask_manager::class)->dequeue(\tool_mutrain\mutask\credits::class);
 
         $syscontext = \context_system::instance();
 

@@ -18,6 +18,7 @@
 
 namespace tool_mutrain\phpunit\mutask;
 
+use tool_mulib\mutask_manager;
 use tool_mutrain\mutask\completions;
 use tool_mutrain\mutask\credits;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -80,7 +81,7 @@ final class credits_test extends \advanced_testcase {
         (new \completion_completion(['course' => $course2->id, 'userid' => $user1->id]))->mark_complete();
         (new \completion_completion(['course' => $course1->id, 'userid' => $user2->id]))->mark_complete();
         $this->assertSame(
-            ["$framework1->id/$user1->id", "$framework2->id/$user1->id", "$framework2->id/$user1->id",
+            ["$framework1->id/$user1->id", "$framework2->id/$user1->id",
                 "$framework1->id/$user2->id", "$framework2->id/$user2->id"],
             $this->get_requests(credits::class)
         );
@@ -188,8 +189,8 @@ final class credits_test extends \advanced_testcase {
      * Process all requests.
      */
     private function dequeue(): void {
-        completions::dequeue();
-        credits::dequeue();
+        \core\di::get(mutask_manager::class)->dequeue(completions::class);
+        \core\di::get(mutask_manager::class)->dequeue(credits::class);
         $this->assertSame([], $this->get_requests(completions::class));
         $this->assertSame([], $this->get_requests(credits::class));
     }

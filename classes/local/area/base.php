@@ -18,7 +18,7 @@
 
 namespace tool_mutrain\local\area;
 
-use tool_mulib\mutask_requests;
+use tool_mulib\mutask_manager;
 use tool_mutrain\mutask\completions;
 use tool_mutrain\mutask\credits;
 
@@ -115,9 +115,9 @@ abstract class base {
      * @param int|null $userid credits of one user, null means all users
      */
     final protected static function request_credits_sync(array $frameworkids, ?int $userid): void {
-        $requests = \core\di::get(mutask_requests::class);
+        $requests = \core\di::get(mutask_manager::class);
         foreach ($frameworkids as $frameworkid) {
-            $requests->process(credits::class, (int)$frameworkid, $userid);
+            $requests->process_idempotent(credits::class, (int)$frameworkid, $userid);
         }
     }
 
@@ -126,7 +126,7 @@ abstract class base {
      * for changes that are not tracked by completion events.
      */
     final protected static function request_completions_sync(): void {
-        \core\di::get(mutask_requests::class)->process(completions::class);
+        \core\di::get(mutask_manager::class)->process_idempotent(completions::class);
     }
 
     /**

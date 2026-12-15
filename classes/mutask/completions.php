@@ -18,7 +18,7 @@
 
 namespace tool_mutrain\mutask;
 
-use tool_mulib\mutask_requests;
+use tool_mulib\mutask_manager;
 use tool_mutrain\local\area\base;
 
 /**
@@ -44,9 +44,9 @@ final class completions extends \tool_mulib\mutask {
         base::sync_all_completions($trace);
 
         $frameworkids = $DB->get_fieldset_select('tool_mutrain_framework', 'id', 'archived = 0', [], 'id ASC');
-        $requests = \core\di::get(mutask_requests::class);
+        $requests = \core\di::get(mutask_manager::class);
         foreach ($frameworkids as $frameworkid) {
-            $requests->process(credits::class, (int)$frameworkid);
+            $requests->process_idempotent(credits::class, (int)$frameworkid);
         }
         return ['frameworks' => count($frameworkids)];
     }

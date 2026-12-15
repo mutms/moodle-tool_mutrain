@@ -517,7 +517,7 @@ final class framework {
      * @param int $frameworkid
      */
     public static function request_credits_sync(int $frameworkid): void {
-        \core\di::get(\tool_mulib\mutask_requests::class)->process(\tool_mutrain\mutask\credits::class, $frameworkid);
+        \core\di::get(\tool_mulib\mutask_manager::class)->process_idempotent(\tool_mutrain\mutask\credits::class, $frameworkid);
     }
 
     /**
